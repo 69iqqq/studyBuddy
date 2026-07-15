@@ -1,0 +1,183 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+model User {
+  id           String          @id @default(uuid())
+  email        String          @unique
+  name         String
+  clerkId      String          @unique
+  profileImage String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  documents    Document[]
+  chats        Chat[]
+  flashcards   Flashcard[]
+  quizzes      Quiz[]
+  sessions     StudySession[]
+  bookmarks    Bookmark[]
+  progress     Progress[]
+}
+
+model Document {
+  id         String      @id @default(uuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  fileUrl    String
+  fileType   String      // PDF, DOCX, PPTX, IMAGE, TEXT
+  status     DocStatus   @default(PENDING)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  chunks     Chunk[]
+  chats      Chat[]
+  flashcards Flashcard[]
+  quizzes    Quiz[]
+}
+
+enum DocStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model Chunk {
+  id         String      @id @default(uuid())
+  documentId String
+  document   Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  content    String
+  pageNumber Int?
+  index      Int
+  embedding  Embedding?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model Embedding {
+  id        String                 @id @default(uuid())
+  chunkId   String                 @unique
+  chunk     Chunk                  @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+  vector    Unsupported("vector(768)")?
+  createdAt DateTime               @default(now())
+}
+
+model Chat {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  messages   Message[]
+}
+
+model Message {
+  id        String    @id @default(uuid())
+  chatId    String
+  chat      Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  role      Role
+  content   String
+  metadata  Json?     // Used for citations and sources
+  createdAt DateTime  @default(now())
+}
+
+enum Role {
+  USER
+  AI
+}
+
+model Flashcard {
+  id             String          @id @default(uuid())
+  documentId     String
+  document       Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question       String
+  answer         String
+  status         FlashcardStatus @default(NEW)
+  nextReviewDate DateTime        @default(now())
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+enum FlashcardStatus {
+  NEW
+  LEARNING
+  REVIEW
+  MASTERED
+}
+
+model Quiz {
+  id         String         @id @default(uuid())
+  documentId String
+  document   Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  totalScore Int?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  questions  QuizQuestion[]
+}
+
+model QuizQuestion {
+  id            String       @id @default(uuid())
+  quizId        String
+  quiz          Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  type          QuestionType
+  question      String
+  options       Json?        // For MCQs
+  correctAnswer String
+  userResponse  String?
+  isCorrect     Boolean?
+}
+
+enum QuestionType {
+  MCQ
+  SUBJECTIVE
+}
+
+model StudySession {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startTime       DateTime
+  endTime         DateTime?
+  durationSeconds Int?
+  focusTopic      String?
+  createdAt       DateTime  @default(now())
+}
+
+model Bookmark {
+  id         String     @id @default(uuid())
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType EntityType
+  entityId   String
+  createdAt  DateTime   @default(now())
+}
+
+enum EntityType {
+  MESSAGE
+  FLASHCARD
+  CHUNK
+}
+
+model Progress {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic        String
+  masteryLevel Int      // 0 to 100
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
